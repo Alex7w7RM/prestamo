@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Control de Préstamos e Intereses 15% Mensual (Q)</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1e3a8a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Préstamos Q">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+  :root {
+    --primary: #1e3a8a;
+    --primary-light: #2563eb;
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --text: #0f172a;
+    --muted: #64748b;
+    --border: #cbd5e1;
+    --green-bg: #dcfce7;
+    --green-text: #166534;
+    --red-bg: #fee2e2;
+    --red-text: #991b1b;
+    --yellow-bg: #fef9c3;
+    --yellow-text: #854d0e;
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  body { margin: 0; padding: 12px; background: var(--bg); color: var(--text); font-size: 14px; }
+  header {
+    background: linear-gradient(135deg, var(--primary), var(--primary-light));
+    color: white; padding: 16px; border-radius: 12px; margin-bottom: 14px;
+    box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+  }
+  header h1 { margin: 0 0 4px 0; font-size: 1.25rem; }
+  header p { margin: 0; font-size: 0.85rem; opacity: 0.9; }
+  .toolbar {
+    display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px;
+    background: var(--card); padding: 10px; border-radius: 10px; border: 1px solid var(--border);
+  }
+  button {
+    cursor: pointer; border: none; border-radius: 8px; padding: 8px 12px;
+    font-weight: 600; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 5px;
+    transition: opacity 0.15s;
+  }
+  button:active { opacity: 0.8; }
+  .btn-primary { background: var(--primary-light); color: white; }
+  .btn-success { background: #16a34a; color: white; }
+  .btn-warning { background: #d97706; color: white; }
+  .btn-info { background: #0284c7; color: white; }
+  .btn-dark { background: #334155; color: white; }
+  .btn-danger { background: #dc2626; color: white; padding: 5px 8px; font-size: 0.78rem; }
+  .btn-sm { padding: 5px 8px; font-size: 0.78rem; }
+
+  .summary-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+    gap: 10px; margin-bottom: 14px;
+  }
+  .stat-card {
+    background: var(--card); padding: 12px; border-radius: 10px;
+    border: 1px solid var(--border); box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+  }
+  .stat-card span { display: block; font-size: 0.75rem; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+  .stat-card strong { display: block; font-size: 1.1rem; margin-top: 4px; color: var(--primary); }
+
+  .card {
+    background: var(--card); border-radius: 12px; padding: 14px;
+    border: 1px solid var(--border); margin-bottom: 14px;
+  }
+  .card h2 { margin: 0 0 10px 0; font-size: 1.05rem; color: var(--primary); border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+
+  .form-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px;
+  }
+  .form-group { display: flex; flex-direction: column; gap: 4px; }
+  .form-group label { font-size: 0.78rem; font-weight: 600; color: var(--muted); }
+  input, select {
+    padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
+    font-size: 0.9rem; background: #fff; width: 100%;
+  }
+  /* Tablet: objetivos táctiles más grandes y sin zoom automático */
+  input, select { font-size: 16px; min-height: 42px; }
+  button { min-height: 40px; }
+  .btn-sm, .btn-danger { min-height: 36px; }
+  .month-input { min-height: 36px; font-size: 15px; }
+  .install-btn { display: none; background: #7c3aed; color: white; }
+  .install-btn.show { display: inline-flex; }
+  input:focus, select:focus { outline: none; border-color: var(--primary-light); }
+
+  .filters {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 10px;
+  }
+
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; white-space: nowrap; }
+  th, td { padding: 8px 9px; border-bottom: 1px solid var(--border); border-right: 1px solid #e2e8f0; text-align: right; }
+  th { background: #1e293b; color: white; font-weight: 600; position: sticky; top: 0; }
+  td:first-child, th:first-child, td:nth-child(2), th:nth-child(2), td:nth-child(3), th:nth-child(3) { text-align: left; }
+  tfoot td { background: #e2e8f0; font-weight: 700; color: var(--text); }
+
+  .month-input {
+    width: 78px; padding: 5px 6px; text-align: right; font-weight: 600;
+    border-radius: 6px; border: 1px solid #94a3b8;
+  }
+  .semaforo-green { background-color: var(--green-bg) !important; color: var(--green-text) !important; border-color: #16a34a !important; }
+  .semaforo-red { background-color: var(--red-bg) !important; color: var(--red-text) !important; border-color: #dc2626 !important; }
+
+  .badge {
+    padding: 3px 8px; border-radius: 999px; font-weight: 700; font-size: 0.75rem; display: inline-block;
+  }
+  .badge-pagado { background: var(--green-bg); color: var(--green-text); }
+  .badge-vencido { background: var(--red-bg); color: var(--red-text); }
+  .badge-pendiente { background: var(--yellow-bg); color: var(--yellow-text); }
+
+  /* Modal */
+  .modal-backdrop {
+    display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.65);
+    z-index: 1000; align-items: center; justify-content: center; padding: 12px;
+  }
+  .modal-backdrop.active { display: flex; }
+  .modal-box {
+    background: white; border-radius: 12px; max-width: 820px; width: 100%;
+    max-height: 90vh; overflow-y: auto; padding: 18px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2);
+  }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 12px; }
+  .modal-header h3 { margin: 0; color: var(--primary); }
+
+  /* Print / PDF Styles */
+  #printArea { display: none; }
+  @media print {
+    body * { visibility: hidden; }
+    #printArea, #printArea * { visibility: visible; }
+    #printArea {
+      display: block !important; position: absolute; left: 0; top: 0; width: 100%;
+      background: white; color: black; padding: 10px; font-size: 12px;
+    }
+    .no-print { display: none !important; }
+  }
+  .statement-box { border: 1px solid #94a3b8; border-radius: 8px; padding: 14px; background: #fff; }
+  .statement-header { display: flex; justify-content: space-between; border-bottom: 2px solid var(--primary); padding-bottom: 10px; margin-bottom: 12px; flex-wrap: wrap; gap: 10px; }
+  .client-info-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px;
+    background: #f8fafc; padding: 10px; border-radius: 8px; border: 1px solid #cbd5e1; margin-bottom: 12px;
+  }
+  .client-info-grid div span { font-size: 0.72rem; color: #475569; display: block; text-transform: uppercase; font-weight: 700; }
+  .client-info-grid div strong { font-size: 0.92rem; color: #0f172a; }
+</style>
+</head>
+<body>
+
+<header class="no-print">
+  <h1>Control de Préstamos e Intereses (15% Mensual)</h1>
+  <p>Moneda: Quetzales (Q) • Interés compuesto exacto • Semáforo mensual y abonos por fecha</p>
+</header>
+
+<div class="toolbar no-print">
+  <button class="btn-success" onclick="exportCSV()">📥 Exportar Filtrados (CSV/Excel)</button>
+  <button class="btn-info" onclick="openStatementSelector()">🖨️ Estado de Cuenta / PDF</button>
+  <button class="btn-dark" onclick="backupJSON()">💾 Copia Seguridad (JSON)</button>
+  <button class="btn-warning" onclick="document.getElementById('restoreInput').click()">📂 Restaurar (JSON)</button>
+  <button class="install-btn" id="installBtn" onclick="installApp()">📲 Instalar App</button>
+  <input type="file" id="restoreInput" accept=".json" style="display:none" onchange="restoreJSON(event)">
+</div>
+
+<div class="summary-grid no-print" id="summaryCards"></div>
+
+<!-- Formulario Nuevo Préstamo -->
+<div class="card no-print">
+  <h2>➕ Registrar Nuevo Préstamo</h2>
+  <form id="loanForm" onsubmit="addLoan(event)">
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Nombre del Cliente *</label>
+        <input type="text" id="clientName" required placeholder="Ej. Juan Pérez">
+      </div>
+      <div class="form-group">
+        <label>DPI / Identificación</label>
+        <input type="text" id="clientDpi" placeholder="Ej. 2345 67890 1801">
+      </div>
+      <div class="form-group">
+        <label>Teléfono / WhatsApp</label>
+        <input type="tel" id="clientPhone" placeholder="Ej. 5555-1234">
+      </div>
+      <div class="form-group">
+        <label>Capital Inicial (Q) *</label>
+        <input type="number" id="capital" step="0.01" min="1" required placeholder="Ej. 5000.00">
+      </div>
+      <div class="form-group">
+        <label>Fecha de Inicio *</label>
+        <input type="date" id="startDate" required>
+      </div>
+      <div class="form-group">
+        <label>Fecha de Corte / Vencimiento *</label>
+        <input type="date" id="endDate" required>
+      </div>
+      <div class="form-group">
+        <label>Año de Registro *</label>
+        <input type="number" id="loanYear" min="2020" max="2040" required>
+      </div>
+    </div>
+    <div style="margin-top: 10px;">
+      <button type="submit" class="btn-primary">Guardar Préstamo</button>
+    </div>
+  </form>
+</div>
+
+<!-- Registrar Abono a Capital con Fecha -->
+<div class="card no-print">
+  <h2>💵 Registrar Abono a Capital (Con Fecha Individual)</h2>
+  <form id="abonoForm" onsubmit="addAbono(event)">
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Seleccionar Préstamo *</label>
+        <select id="abonoLoanSelect" required></select>
+      </div>
+      <div class="form-group">
+        <label>Fecha del Abono *</label>
+        <input type="date" id="abonoDate" required>
+      </div>
+      <div class="form-group">
+        <label>Monto Abonado a Capital (Q) *</label>
+        <input type="number" id="abonoAmount" step="0.01" min="0.01" required placeholder="Ej. 1000.00">
+      </div>
+      <div class="form-group" style="justify-content: flex-end;">
+        <button type="submit" class="btn-success">Aplicar Abono a Capital</button>
+      </div>
+    </div>
+  </form>
+</div>
+
+<!-- Filtros y Tabla Principal -->
+<div class="card no-print">
+  <h2>📋 Control Mensual de Intereses Pagados (Enero – Diciembre)</h2>
+  <div class="filters">
+    <div class="form-group">
+      <label>Buscar Cliente, ID o DPI</label>
+      <input type="text" id="searchFilter" placeholder="Nombre, PR-2026-01 o DPI..." oninput="renderAll()">
+    </div>
+    <div class="form-group">
+      <label>Filtrar por Año</label>
+      <select id="yearFilter" onchange="renderAll()">
+        <option value="ALL">Todos los años</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Filtrar por Estado</label>
+      <select id="statusFilter" onchange="renderAll()">
+        <option value="ALL">Todos los estados</option>
+        <option value="Pagado">Pagado</option>
+        <option value="Pendiente">Pendiente</option>
+        <option value="Vencido">Vencido</option>
+      </select>
+    </div>
+  </div>
+  <p style="font-size:0.78rem; color:var(--muted); margin: 0 0 8px 0;">
+    💡 Ingresa en cada mes el interés pagado en Quetzales (Q). <strong>Verde</strong> = cubre o supera el 15% del capital vigente en ese mes; <strong>Rojo</strong> = pago menor al 15%.
+  </p>
+  <div class="table-wrap">
+    <table id="loansTable">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Cliente / Contacto</th>
+          <th>Año</th>
+          <th>Inicio / Corte</th>
+          <th>Cap. Inicial</th>
+          <th>Abonos Cap.</th>
+          <th>Cap. Restante</th>
+          <th>Cuota 15% Actual</th>
+          <th>Int. Compuesto</th>
+          <th>Ene</th><th>Feb</th><th>Mar</th><th>Abr</th><th>May</th><th>Jun</th>
+          <th>Jul</th><th>Ago</th><th>Sep</th><th>Oct</th><th>Nov</th><th>Dic</th>
+          <th>Int. Pagado</th>
+          <th>Saldo Total</th>
+          <th>Estado</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody id="loansBody"></tbody>
+      <tfoot id="loansFoot"></tfoot>
+    </table>
+  </div>
+</div>
+
+<!-- Historial de Abonos a Capital -->
+<div class="card no-print">
+  <h2>📅 Historial de Abonos a Capital por Fecha</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID Préstamo</th>
+          <th>Cliente</th>
+          <th>Fecha Abono</th>
+          <th>Mes Aplicado</th>
+          <th>Monto Abonado (Q)</th>
+          <th>Acción</th>
+        </tr>
+      </thead>
+      <tbody id="abonosBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Resumen Consolidado por Cliente -->
+<div class="card no-print">
+  <h2>👤 Resumen Consolidado por Cliente / Persona</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Cliente</th>
+          <th>DPI / Teléfono</th>
+          <th>Préstamos</th>
+          <th>Capital Total</th>
+          <th>Abonos Capital</th>
+          <th>Interés Generado</th>
+          <th>Interés Pagado</th>
+          <th>Saldo Pendiente</th>
+          <th>Estado Cuenta</th>
+        </tr>
+      </thead>
+      <tbody id="clientsBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Modal Selector / Vista Previa de Estado de Cuenta PDF -->
+<div class="modal-backdrop no-print" id="statementModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>🖨️ Estado de Cuenta Individual (PDF)</h3>
+      <button class="btn-danger" onclick="closeStatementModal()">✖ Cerrar</button>
+    </div>
+    <div class="form-grid" style="margin-bottom: 12px;">
+      <div class="form-group">
+        <label>Cliente</label>
+        <select id="modalClientSelect" onchange="buildStatementPreview()"></select>
+      </div>
+      <div class="form-group">
+        <label>DPI (Editable para este reporte)</label>
+        <input type="text" id="modalClientDpi" placeholder="DPI del cliente" oninput="syncClientContactAndPreview()">
+      </div>
+      <div class="form-group">
+        <label>Teléfono (Editable para este reporte)</label>
+        <input type="tel" id="modalClientPhone" placeholder="Teléfono del cliente" oninput="syncClientContactAndPreview()">
+      </div>
+    </div>
+    <div id="statementPreviewContainer"></div>
+    <div style="margin-top: 14px; display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap;">
+      <button class="btn-primary" onclick="printStatement()">🖨️ Imprimir / Guardar PDF</button>
+    </div>
+  </div>
+</div>
+
+<!-- Área exclusiva para impresión PDF -->
+<div id="printArea"></div>
+
+<script>
+const STORAGE_KEY = 'prestamos_quetzales_15_v4';
+const MONTHS = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+
+let state = {
+  loans: [],
+  clientMeta: {} // { "Nombre Cliente": { dpi: "...", phone: "..." } }
+};
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      state.loans = Array.isArray(parsed.loans) ? parsed.loans : [];
+      state.clientMeta = parsed.clientMeta || {};
+    }
+  } catch (e) {
+    console.error(e);
+  }
+  if (state.loans.length === 0) {
+    const y = new Date().getFullYear();
+    state.loans = [
+      {
+        id: `PR-${y}-01`,
+        client: 'Carlos Mendoza',
+        dpi: '2451 89320 1801',
+        phone: '5512-3456',
+        capital: 5000,
+        startDate: `${y}-01-05`,
+        endDate: `${y}-06-05`,
+        year: y,
+        monthlyInterestPaid: [750, 750, 600, 600, 0, 0, 0, 0, 0, 0, 0, 0],
+        abonos: [
+          { id: 'AB-1', date: `${y}-03-02`, amount: 1000 }
+        ]
+      }
+    ];
+    state.clientMeta['Carlos Mendoza'] = { dpi: '2451 89320 1801', phone: '5512-3456' };
+    saveState();
+  }
+}
+
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+  catch (e) { alert('No se pudo guardar. Haz una copia de seguridad (JSON) ahora.'); }
+}
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function jsArg(s) { // texto seguro dentro de onclick="fn(...)"
+  return "decodeURIComponent('" + encodeURIComponent(String(s)).replace(/'/g, '%27') + "')";
+}
+function localISO(d = new Date()) {
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+
+function fmtQ(num) {
+  return 'Q' + Number(num || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function getClientContact(clientName, loanFallback = {}) {
+  const key = (clientName || '').trim();
+  const meta = state.clientMeta[key] || {};
+  return {
+    dpi: meta.dpi || loanFallback.dpi || '',
+    phone: meta.phone || loanFallback.phone || ''
+  };
+}
+
+function setClientContact(clientName, dpi, phone) {
+  const key = (clientName || '').trim();
+  if (!key) return;
+  if (!state.clientMeta[key]) state.clientMeta[key] = {};
+  if (dpi !== undefined) state.clientMeta[key].dpi = dpi.trim();
+  if (phone !== undefined) state.clientMeta[key].phone = phone.trim();
+  state.loans.forEach(l => {
+    if (l.client.trim().toLowerCase() === key.toLowerCase()) {
+      if (dpi !== undefined) l.dpi = dpi.trim();
+      if (phone !== undefined) l.phone = phone.trim();
+    }
+  });
+}
+
+function calcLoanMetrics(loan) {
+  const abonos = Array.isArray(loan.abonos) ? loan.abonos : [];
+  const totalAbonosCap = abonos.reduce((s, a) => s + Number(a.amount || 0), 0);
+  const capitalRestante = Math.max(0, Number(loan.capital) - totalAbonosCap);
+
+  // Días exactos entre startDate y endDate
+  const d1 = new Date(loan.startDate + 'T00:00:00');
+  const d2 = new Date(loan.endDate + 'T00:00:00');
+  const diffDays = Math.max(0, Math.round((d2 - d1) / (1000 * 60 * 60 * 24)));
+  const monthsEquiv = diffDays / 30;
+
+  // Interés compuesto exacto al 15% mensual sobre capital restante
+  const compoundInterest = capitalRestante * (Math.pow(1.15, monthsEquiv) - 1);
+
+  // Cuota esperada mes a mes (1..12) considerando fecha de abonos a capital en el año del préstamo
+  const monthlyExpected = [];
+  for (let m = 1; m <= 12; m++) {
+    let capAtMonth = Number(loan.capital);
+    abonos.forEach(ab => {
+      if (!ab.date) return;
+      const parts = ab.date.split('-');
+      const abYear = parseInt(parts[0], 10);
+      const abMonth = parseInt(parts[1], 10);
+      if (abYear < Number(loan.year) || (abYear === Number(loan.year) && abMonth <= m)) {
+        capAtMonth = Math.max(0, capAtMonth - Number(ab.amount || 0));
+      }
+    });
+    monthlyExpected.push(capAtMonth * 0.15);
+  }
+
+  const currentQuota15 = capitalRestante * 0.15;
+  const paidArr = loan.monthlyInterestPaid || Array(12).fill(0);
+  const totalInterestPaid = paidArr.reduce((s, v) => s + Number(v || 0), 0);
+  const pendingInterest = Math.max(0, compoundInterest - totalInterestPaid);
+  const totalBalance = capitalRestante + pendingInterest;
+
+  const todayStr = localISO();
+  let status = 'Pendiente';
+  if (totalBalance <= 0.009) {
+    status = 'Pagado';
+  } else if (loan.endDate < todayStr) {
+    status = 'Vencido';
+  }
+
+  return {
+    totalAbonosCap,
+    capitalRestante,
+    diffDays,
+    compoundInterest,
+    monthlyExpected,
+    currentQuota15,
+    totalInterestPaid,
+    pendingInterest,
+    totalBalance,
+    status
+  };
+}
+
+function addLoan(e) {
+  e.preventDefault();
+  const client = document.getElementById('clientName').value.trim();
+  const dpi = document.getElementById('clientDpi').value.trim();
+  const phone = document.getElementById('clientPhone').value.trim();
+  const capital = parseFloat(document.getElementById('capital').value);
+  const startDate = document.getElementById('startDate').value;
+  const endDate = document.getElementById('endDate').value;
+  const year = parseInt(document.getElementById('loanYear').value, 10);
+
+  if (!client || isNaN(capital) || !startDate || !endDate || isNaN(year)) return;
+
+  const existingContact = getClientContact(client);
+  const finalDpi = dpi || existingContact.dpi;
+  const finalPhone = phone || existingContact.phone;
+  setClientContact(client, finalDpi, finalPhone);
+
+  const countYear = state.loans.filter(l => Number(l.year) === year).length + 1;
+  const id = `PR-${year}-${String(countYear).padStart(2, '0')}`;
+
+  state.loans.push({
+    id,
+    client,
+    dpi: finalDpi,
+    phone: finalPhone,
+    capital,
+    startDate,
+    endDate,
+    year,
+    monthlyInterestPaid: Array(12).fill(0),
+    abonos: []
+  });
+
+  saveState();
+  e.target.reset();
+  initDefaultDates();
+  renderAll();
+}
+
+function addAbono(e) {
+  e.preventDefault();
+  const loanId = document.getElementById('abonoLoanSelect').value;
+  const date = document.getElementById('abonoDate').value;
+  const amount = parseFloat(document.getElementById('abonoAmount').value);
+  const loan = state.loans.find(l => l.id === loanId);
+  if (!loan || !date || isNaN(amount) || amount <= 0) return;
+
+  if (!Array.isArray(loan.abonos)) loan.abonos = [];
+  loan.abonos.push({
+    id: 'AB-' + Date.now(),
+    date,
+    amount
+  });
+
+  saveState();
+  document.getElementById('abonoAmount').value = '';
+  renderAll();
+}
+
+function deleteAbono(loanId, abonoId) {
+  const loan = state.loans.find(l => l.id === loanId);
+  if (!loan) return;
+  loan.abonos = (loan.abonos || []).filter(a => a.id !== abonoId);
+  saveState();
+  renderAll();
+}
+
+function updateMonthPayment(loanId, monthIdx, val) {
+  const loan = state.loans.find(l => l.id === loanId);
+  if (!loan) return;
+  if (!Array.isArray(loan.monthlyInterestPaid)) loan.monthlyInterestPaid = Array(12).fill(0);
+  loan.monthlyInterestPaid[monthIdx] = parseFloat(val) || 0;
+  saveState();
+  renderAll();
+}
+
+function deleteLoan(loanId) {
+  if (!confirm(`¿Eliminar el préstamo ${loanId}?`)) return;
+  state.loans = state.loans.filter(l => l.id !== loanId);
+  saveState();
+  renderAll();
+}
+
+function getFilteredLoans() {
+  const q = document.getElementById('searchFilter').value.trim().toLowerCase();
+  const yr = document.getElementById('yearFilter').value;
+  const st = document.getElementById('statusFilter').value;
+
+  return state.loans.filter(loan => {
+    const m = calcLoanMetrics(loan);
+    const contact = getClientContact(loan.client, loan);
+    const matchText = !q ||
+      loan.client.toLowerCase().includes(q) ||
+      loan.id.toLowerCase().includes(q) ||
+      (contact.dpi && contact.dpi.toLowerCase().includes(q)) ||
+      (contact.phone && contact.phone.toLowerCase().includes(q));
+    const matchYear = yr === 'ALL' || String(loan.year) === yr;
+    const matchStatus = st === 'ALL' || m.status === st;
+    return matchText && matchYear && matchStatus;
+  });
+}
+
+function renderAll() {
+  // Actualizar selector de años
+  const yearSel = document.getElementById('yearFilter');
+  const currentYr = yearSel.value;
+  const years = [...new Set(state.loans.map(l => l.year))].sort();
+  yearSel.innerHTML = '<option value="ALL">Todos los años</option>' +
+    years.map(y => `<option value="${y}" ${String(y) === currentYr ? 'selected' : ''}>${y}</option>`).join('');
+
+  // Actualizar selector de préstamos para abonos
+  const abonoSel = document.getElementById('abonoLoanSelect');
+  abonoSel.innerHTML = state.loans.length
+    ? state.loans.map(l => {
+        const m = calcLoanMetrics(l);
+        return `<option value="${l.id}">${esc(l.id)} - ${esc(l.client)} (Cap. Rest: ${fmtQ(m.capitalRestante)})</option>`;
+      }).join('')
+    : '<option value="">No hay préstamos registrados</option>';
+
+  const filtered = getFilteredLoans();
+
+  // Tarjetas de Resumen
+  let sumCapIni = 0, sumAbonos = 0, sumCapRest = 0, sumIntComp = 0, sumIntPag = 0, sumSaldo = 0;
+  filtered.forEach(l => {
+    const m = calcLoanMetrics(l);
+    sumCapIni += Number(l.capital);
+    sumAbonos += m.totalAbonosCap;
+    sumCapRest += m.capitalRestante;
+    sumIntComp += m.compoundInterest;
+    sumIntPag += m.totalInterestPaid;
+    sumSaldo += m.totalBalance;
+  });
+
+  document.getElementById('summaryCards').innerHTML = `
+    <div class="stat-card"><span>Préstamos Mostrados</span><strong>${filtered.length}</strong></div>
+    <div class="stat-card"><span>Capital Inicial</span><strong>${fmtQ(sumCapIni)}</strong></div>
+    <div class="stat-card"><span>Capital Restante</span><strong>${fmtQ(sumCapRest)}</strong></div>
+    <div class="stat-card"><span>Interés Compuesto</span><strong>${fmtQ(sumIntComp)}</strong></div>
+    <div class="stat-card"><span>Intereses Pagados</span><strong>${fmtQ(sumIntPag)}</strong></div>
+    <div class="stat-card"><span>Saldo Total Pendiente</span><strong>${fmtQ(sumSaldo)}</strong></div>
+  `;
+
+  // Tabla Principal
+  const tbody = document.getElementById('loansBody');
+  const monthTotals = Array(12).fill(0);
+
+  tbody.innerHTML = filtered.map(loan => {
+    const m = calcLoanMetrics(loan);
+    const contact = getClientContact(loan.client, loan);
+    const paidArr = loan.monthlyInterestPaid || Array(12).fill(0);
+
+    const monthCells = paidArr.map((val, idx) => {
+      const numVal = Number(val || 0);
+      monthTotals[idx] += numVal;
+      const expected = m.monthlyExpected[idx];
+      let cls = '';
+      if (numVal > 0 || expected > 0) {
+        if (numVal >= expected && expected > 0) cls = 'semaforo-green';
+        else if (numVal > 0 && numVal < expected) cls = 'semaforo-red';
+      }
+      return `<td>
+        <input type="number" step="0.01" min="0" class="month-input ${cls}"
+          value="${numVal || ''}" placeholder="0.00"
+          title="Cuota 15% esperada en ${MONTHS[idx]}: ${fmtQ(expected)}"
+          onchange="updateMonthPayment('${loan.id}', ${idx}, this.value)">
+      </td>`;
+    }).join('');
+
+    const badgeCls = m.status === 'Pagado' ? 'badge-pagado' : (m.status === 'Vencido' ? 'badge-vencido' : 'badge-pendiente');
+    const contactSub = [contact.dpi ? `DPI: ${contact.dpi}` : '', contact.phone ? `Tel: ${contact.phone}` : ''].filter(Boolean).join(' • ');
+
+    return `<tr>
+      <td><strong>${loan.id}</strong></td>
+      <td>
+        <strong>${esc(loan.client)}</strong>
+        ${contactSub ? `<div style="font-size:0.72rem;color:#64748b;">${esc(contactSub)}</div>` : ''}
+      </td>
+      <td>${loan.year}</td>
+      <td>${loan.startDate}<br><span style="color:#64748b;font-size:0.74rem;">${loan.endDate}</span></td>
+      <td>${fmtQ(loan.capital)}</td>
+      <td>${fmtQ(m.totalAbonosCap)}</td>
+      <td><strong>${fmtQ(m.capitalRestante)}</strong></td>
+      <td>${fmtQ(m.currentQuota15)}</td>
+      <td>${fmtQ(m.compoundInterest)}</td>
+      ${monthCells}
+      <td><strong>${fmtQ(m.totalInterestPaid)}</strong></td>
+      <td><strong>${fmtQ(m.totalBalance)}</strong></td>
+      <td><span class="badge ${badgeCls}">${m.status}</span></td>
+      <td>
+        <button class="btn-info btn-sm" onclick="openStatementForClient(${jsArg(loan.client.trim())})">🖨️ PDF</button>
+        <button class="btn-danger" onclick="deleteLoan('${loan.id}')">🗑️</button>
+      </td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('loansFoot').innerHTML = `<tr>
+    <td colspan="4">TOTALES (${filtered.length} registros)</td>
+    <td>${fmtQ(sumCapIni)}</td>
+    <td>${fmtQ(sumAbonos)}</td>
+    <td>${fmtQ(sumCapRest)}</td>
+    <td>-</td>
+    <td>${fmtQ(sumIntComp)}</td>
+    ${monthTotals.map(t => `<td>${fmtQ(t)}</td>`).join('')}
+    <td>${fmtQ(sumIntPag)}</td>
+    <td>${fmtQ(sumSaldo)}</td>
+    <td colspan="2"></td>
+  </tr>`;
+
+  // Historial Abonos
+  const abonosRows = [];
+  filtered.forEach(loan => {
+    (loan.abonos || []).forEach(ab => {
+      const mIdx = parseInt((ab.date || '2026-01-01').split('-')[1], 10) - 1;
+      abonosRows.push(`<tr>
+        <td>${loan.id}</td>
+        <td>${esc(loan.client)}</td>
+        <td>${ab.date}</td>
+        <td>${MONTHS[mIdx] || '-'}</td>
+        <td><strong>${fmtQ(ab.amount)}</strong></td>
+        <td><button class="btn-danger" onclick="deleteAbono('${loan.id}', '${ab.id}')">Eliminar</button></td>
+      </tr>`);
+    });
+  });
+  document.getElementById('abonosBody').innerHTML = abonosRows.length
+    ? abonosRows.join('')
+    : '<tr><td colspan="6" style="text-align:center;color:#64748b;">Sin abonos a capital registrados en la vista actual.</td></tr>';
+
+  // Consolidado por Cliente
+  const clientMap = {};
+  state.loans.forEach(loan => {
+    const key = loan.client.trim();
+    if (!clientMap[key]) {
+      clientMap[key] = { name: key, count: 0, cap: 0, abonos: 0, intGen: 0, intPag: 0, saldo: 0 };
+    }
+    const m = calcLoanMetrics(loan);
+    clientMap[key].count += 1;
+    clientMap[key].cap += Number(loan.capital);
+    clientMap[key].abonos += m.totalAbonosCap;
+    clientMap[key].intGen += m.compoundInterest;
+    clientMap[key].intPag += m.totalInterestPaid;
+    clientMap[key].saldo += m.totalBalance;
+  });
+
+  document.getElementById('clientsBody').innerHTML = Object.values(clientMap).map(c => {
+    const contact = getClientContact(c.name);
+    const contactTxt = [contact.dpi ? `DPI: ${contact.dpi}` : '', contact.phone ? `Tel: ${contact.phone}` : ''].filter(Boolean).join(' | ') || 'Sin registrar';
+    return `<tr>
+      <td><strong>${esc(c.name)}</strong></td>
+      <td style="font-size:0.78rem;color:#475569;">${esc(contactTxt)}</td>
+      <td>${c.count}</td>
+      <td>${fmtQ(c.cap)}</td>
+      <td>${fmtQ(c.abonos)}</td>
+      <td>${fmtQ(c.intGen)}</td>
+      <td>${fmtQ(c.intPag)}</td>
+      <td><strong>${fmtQ(c.saldo)}</strong></td>
+      <td><button class="btn-info btn-sm" onclick="openStatementForClient(${jsArg(c.name)})">🖨️ Estado de Cuenta</button></td>
+    </tr>`;
+  }).join('');
+}
+
+// Estado de Cuenta Individual / PDF
+function openStatementSelector() {
+  const clients = [...new Set(state.loans.map(l => l.client.trim()))];
+  if (!clients.length) {
+    alert('Primero registra al menos un préstamo.');
+    return;
+  }
+  const sel = document.getElementById('modalClientSelect');
+  sel.innerHTML = clients.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  loadContactIntoModal();
+  buildStatementPreview();
+  document.getElementById('statementModal').classList.add('active');
+}
+
+function openStatementForClient(clientName) {
+  const clients = [...new Set(state.loans.map(l => l.client.trim()))];
+  const sel = document.getElementById('modalClientSelect');
+  sel.innerHTML = clients.map(c => `<option value="${esc(c)}" ${c === clientName ? 'selected' : ''}>${esc(c)}</option>`).join('');
+  loadContactIntoModal();
+  buildStatementPreview();
+  document.getElementById('statementModal').classList.add('active');
+}
+
+function loadContactIntoModal() {
+  const client = document.getElementById('modalClientSelect').value;
+  const contact = getClientContact(client);
+  document.getElementById('modalClientDpi').value = contact.dpi || '';
+  document.getElementById('modalClientPhone').value = contact.phone || '';
+}
+
+function syncClientContactAndPreview() {
+  const client = document.getElementById('modalClientSelect').value;
+  const dpi = document.getElementById('modalClientDpi').value;
+  const phone = document.getElementById('modalClientPhone').value;
+  setClientContact(client, dpi, phone);
+  saveState();
+  renderAll();
+  buildStatementPreview(false);
+}
+
+function closeStatementModal() {
+  document.getElementById('statementModal').classList.remove('active');
+}
+
+function buildStatementPreview(reloadContact = true) {
+  if (reloadContact) loadContactIntoModal();
+  const client = document.getElementById('modalClientSelect').value;
+  const dpi = document.getElementById('modalClientDpi').value.trim() || 'No registrado';
+  const phone = document.getElementById('modalClientPhone').value.trim() || 'No registrado';
+  const clientLoans = state.loans.filter(l => l.client.trim() === client);
+  const today = new Date().toLocaleDateString('es-GT', { year: 'numeric', month: 'long', day: 'numeric' });
+
+  let totCap = 0, totAbonos = 0, totCapRest = 0, totIntGen = 0, totIntPag = 0, totSaldo = 0;
+  clientLoans.forEach(l => {
+    const m = calcLoanMetrics(l);
+    totCap += Number(l.capital);
+    totAbonos += m.totalAbonosCap;
+    totCapRest += m.capitalRestante;
+    totIntGen += m.compoundInterest;
+    totIntPag += m.totalInterestPaid;
+    totSaldo += m.totalBalance;
+  });
+
+  const loansHtml = clientLoans.map(l => {
+    const m = calcLoanMetrics(l);
+    const paidArr = l.monthlyInterestPaid || Array(12).fill(0);
+    const monthsDetail = MONTHS.map((mn, i) => `<td>${fmtQ(paidArr[i])}</td>`).join('');
+    const abonosList = (l.abonos || []).length
+      ? l.abonos.map(a => `${a.date}: ${fmtQ(a.amount)}`).join(' | ')
+      : 'Sin abonos a capital';
+
+    return `
+      <div style="margin-top:12px; border:1px solid #cbd5e1; border-radius:6px; padding:8px;">
+        <div style="display:flex; justify-content:space-between; font-weight:700; margin-bottom:6px; color:#1e3a8a;">
+          <span>Préstamo ${l.id} (Año ${l.year}) • Inicio: ${l.startDate} | Corte: ${l.endDate}</span>
+          <span>Estado: ${m.status}</span>
+        </div>
+        <table style="width:100%; font-size:0.78rem; margin-bottom:6px;">
+          <thead>
+            <tr>
+              <th>Capital Inicial</th><th>Abonos Capital</th><th>Capital Restante</th>
+              <th>Cuota 15% Actual</th><th>Int. Compuesto</th><th>Int. Pagado</th><th>Saldo Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>${fmtQ(l.capital)}</td><td>${fmtQ(m.totalAbonosCap)}</td><td>${fmtQ(m.capitalRestante)}</td>
+              <td>${fmtQ(m.currentQuota15)}</td><td>${fmtQ(m.compoundInterest)}</td><td>${fmtQ(m.totalInterestPaid)}</td>
+              <td><strong>${fmtQ(m.totalBalance)}</strong></td>
+            </tr>
+          </tbody>
+        </table>
+        <div style="font-size:0.75rem; margin-bottom:6px; color:#334155;"><strong>Historial Abonos a Capital:</strong> ${abonosList}</div>
+        <div style="overflow-x:auto;">
+          <table style="width:100%; font-size:0.72rem;">
+            <thead><tr>${MONTHS.map(mn => `<th>${mn}</th>`).join('')}</tr></thead>
+            <tbody><tr>${monthsDetail}</tr></tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const html = `
+    <div class="statement-box" id="printableStatement">
+      <div class="statement-header">
+        <div>
+          <h2 style="margin:0; color:#1e3a8a;">ESTADO DE CUENTA DE PRÉSTAMOS</h2>
+          <span style="font-size:0.8rem; color:#475569;">Tasa de interés: 15% Mensual (Compuesto exacto) • Moneda: Quetzales (Q)</span>
+        </div>
+        <div style="text-align:right; font-size:0.8rem;">
+          <strong>Fecha de emisión:</strong><br>${today}
+        </div>
+      </div>
+
+      <div class="client-info-grid">
+        <div><span>Nombre del Cliente</span><strong>${esc(client)}</strong></div>
+        <div><span>DPI / Identificación</span><strong>${esc(dpi)}</strong></div>
+        <div><span>Teléfono / Contacto</span><strong>${esc(phone)}</strong></div>
+        <div><span>Total Préstamos</span><strong>${clientLoans.length}</strong></div>
+      </div>
+
+      <table style="width:100%; font-size:0.8rem; margin-bottom:10px;">
+        <thead>
+          <tr>
+            <th>Capital Total</th><th>Abonos Capital</th><th>Capital Restante</th>
+            <th>Interés Generado</th><th>Interés Pagado</th><th>Saldo Total Pendiente</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>${fmtQ(totCap)}</td><td>${fmtQ(totAbonos)}</td><td>${fmtQ(totCapRest)}</td>
+            <td>${fmtQ(totIntGen)}</td><td>${fmtQ(totIntPag)}</td><td><strong>${fmtQ(totSaldo)}</strong></td>
+          </tr>
+        </tbody>
+      </table>
+
+      ${loansHtml}
+    </div>
+  `;
+
+  document.getElementById('statementPreviewContainer').innerHTML = html;
+  document.getElementById('printArea').innerHTML = html;
+}
+
+function printStatement() {
+  buildStatementPreview(false);
+  window.print();
+}
+
+// Exportar CSV compatible con Excel
+function exportCSV() {
+  const filtered = getFilteredLoans();
+  const headers = [
+    'ID', 'Cliente', 'DPI', 'Telefono', 'Anio', 'Fecha_Inicio', 'Fecha_Corte',
+    'Capital_Inicial_Q', 'Abonos_Capital_Q', 'Capital_Restante_Q', 'Cuota_15_Actual_Q',
+    'Interes_Compuesto_Q', ...MONTHS.map(m => `Int_${m}_Q`),
+    'Total_Interes_Pagado_Q', 'Saldo_Total_Pendiente_Q', 'Estado'
+  ];
+
+  const rows = filtered.map(loan => {
+    const m = calcLoanMetrics(loan);
+    const contact = getClientContact(loan.client, loan);
+    const paidArr = loan.monthlyInterestPaid || Array(12).fill(0);
+    return [
+      loan.id,
+      `"${loan.client.replace(/"/g, '""')}"`,
+      `"${(contact.dpi || '').replace(/"/g, '""')}"`,
+      `"${(contact.phone || '').replace(/"/g, '""')}"`,
+      loan.year,
+      loan.startDate,
+      loan.endDate,
+      Number(loan.capital).toFixed(2),
+      m.totalAbonosCap.toFixed(2),
+      m.capitalRestante.toFixed(2),
+      m.currentQuota15.toFixed(2),
+      m.compoundInterest.toFixed(2),
+      ...paidArr.map(v => Number(v || 0).toFixed(2)),
+      m.totalInterestPaid.toFixed(2),
+      m.totalBalance.toFixed(2),
+      m.status
+    ].join(',');
+  });
+
+  const csvContent = '﻿' + [headers.join(','), ...rows].join('\r\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `prestamos_quetzales_${localISO()}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// Copia de Seguridad JSON
+function backupJSON() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `respaldo_prestamos_Q_${localISO()}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function restoreJSON(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      if (!parsed || !Array.isArray(parsed.loans)) {
+        alert('El archivo seleccionado no es una copia de seguridad válida.');
+        return;
+      }
+      if (confirm(`Se restaurarán ${parsed.loans.length} préstamos y se reemplazarán los datos actuales. ¿Continuar?`)) {
+        state.loans = parsed.loans;
+        state.clientMeta = parsed.clientMeta || {};
+        saveState();
+        renderAll();
+        alert('Datos restaurados correctamente.');
+      }
+    } catch (err) {
+      alert('Error al leer el archivo JSON.');
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+function initDefaultDates() {
+  const today = new Date();
+  const y = today.getFullYear();
+  document.getElementById('loanYear').value = y;
+  document.getElementById('startDate').value = localISO(today);
+  document.getElementById('abonoDate').value = localISO(today);
+  const nextMonth = new Date(today);
+  nextMonth.setMonth(nextMonth.getMonth() + 1);
+  document.getElementById('endDate').value = localISO(nextMonth);
+}
+
+loadState();
+initDefaultDates();
+renderAll();
+
+// ===== App instalable (PWA) =====
+let deferredInstall = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstall = e;
+  document.getElementById('installBtn').classList.add('show');
+});
+window.addEventListener('appinstalled', () => {
+  document.getElementById('installBtn').classList.remove('show');
+});
+async function installApp() {
+  if (!deferredInstall) return;
+  deferredInstall.prompt();
+  await deferredInstall.userChoice;
+  deferredInstall = null;
+  document.getElementById('installBtn').classList.remove('show');
+}
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('sw.js').catch(console.error);
+}
+// Pide al sistema que no borre los datos guardados
+if (navigator.storage && navigator.storage.persist) {
+  navigator.storage.persist().catch(() => {});
+}
+</script>
+</body>
+</html>
