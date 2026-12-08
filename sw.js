@@ -1,5 +1,5 @@
 // Funciona sin internet: guarda la app en el dispositivo
-const CACHE = 'prestamos-q-v3';
+const CACHE = 'prestamos-q-v4';
 const FILES = ['./', './index.html', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
