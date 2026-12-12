@@ -111,6 +111,13 @@
   td.actions { display: flex; gap: 4px; }
   .year-nav { display: flex; align-items: center; gap: 8px; }
   .year-nav strong { font-size: 1.05rem; min-width: 48px; text-align: center; color: var(--primary); }
+  .q-cell { padding: 4px 6px; }
+  .q-row { display: flex; align-items: center; gap: 3px; }
+  .q-row + .q-row { margin-top: 3px; }
+  .q-lbl { font-size: 0.66rem; color: #64748b; width: 16px; text-align: left; }
+  .q-input { width: 72px !important; min-height: 30px !important; font-size: 14px !important; padding: 3px 5px !important; }
+  .q-off { color: #94a3b8; width: 72px; text-align: center; display: inline-block; }
+  .tag-q { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 999px; background: #ede9fe; color: #5b21b6; font-size: 0.68rem; font-weight: 700; vertical-align: middle; }
   .semaforo-red { background-color: var(--red-bg) !important; color: var(--red-text) !important; border-color: #dc2626 !important; }
 
   .badge {
@@ -203,6 +210,13 @@
         <input type="date" id="endDate" required>
       </div>
       <div class="form-group">
+        <label>Forma de Pago de Intereses *</label>
+        <select id="loanFreq">
+          <option value="mensual">Mensual (15% al mes)</option>
+          <option value="quincenal">Quincenal (7.5% el 15 y 7.5% fin de mes)</option>
+        </select>
+      </div>
+      <div class="form-group">
         <label>Año de Registro *</label>
         <input type="number" id="loanYear" min="2020" max="2040" required>
       </div>
@@ -272,7 +286,7 @@
   <p style="font-size:0.78rem; color:var(--muted); margin: 0 0 8px 0;">
     💡 Ingresa en cada mes el interés pagado en Quetzales (Q). <strong>Verde</strong> = cubre el 15% del capital de ese mes;
     <strong>Rojo</strong> = pago menor al 15%; <strong style="color:#c2410c;">Borde naranja</strong> = mes ya cumplido sin pago.
-    “—” = mes antes del inicio del préstamo. Usa ◀ ▶ para ver los meses de otro año.
+    “—” = antes del inicio del préstamo. Préstamos <span class="tag-q">Quincenal</span>: dos casillas por mes, <strong>1ª</strong> vence el 15 y <strong>2ª</strong> el último día del mes (7.5% cada una). Usa ◀ ▶ para ver los meses de otro año.
   </p>
   <div class="table-wrap">
     <table id="loansTable">
@@ -387,6 +401,13 @@
         <div class="form-group">
           <label>Fecha de Corte / Vencimiento *</label>
           <input type="date" id="editEnd" required>
+        </div>
+        <div class="form-group">
+          <label>Forma de Pago de Intereses *</label>
+          <select id="editFreq">
+            <option value="mensual">Mensual (15% al mes)</option>
+            <option value="quincenal">Quincenal (7.5% el 15 y 7.5% fin de mes)</option>
+          </select>
         </div>
       </div>
       <p style="font-size:0.78rem; color:var(--muted);">
@@ -524,9 +545,22 @@ function setClientContact(clientName, dpi, phone) {
 }
 
 /* ---------- Cálculos (15% mensual simple sobre el capital vigente) ---------- */
+function isQuincenal(loan) { return loan.freq === 'quincenal'; }
+// Fecha de vencimiento de una quincena: 1ª = día 15, 2ª = último día del mes
+function quincenaDue(key, q) {
+  const y = parseInt(key.slice(0, 4), 10), m = parseInt(key.slice(5, 7), 10);
+  return key + '-' + pad2(q === 1 ? 15 : daysInMonth(y, m));
+}
+// Total pagado en un mes (suma las dos quincenas si las hay)
+function monthPaid(loan, key) {
+  const p = loan.pagos || {};
+  return Number(p[key] || 0) + Number(p[key + '-Q1'] || 0) + Number(p[key + '-Q2'] || 0);
+}
+
 function calcLoanMetrics(loan) {
   const abonos = loan.abonos || [];
   const pagos = loan.pagos || {};
+  const quincenal = isQuincenal(loan);
   const totalAbonosCap = abonos.reduce((s, a) => s + Number(a.amount || 0), 0);
   const capitalRestante = Math.max(0, Number(loan.capital) - totalAbonosCap);
   const startKey = String(loan.startDate).slice(0, 7);
@@ -540,26 +574,40 @@ function calcLoanMetrics(loan) {
     abonos.forEach(ab => { if (ab.date && ab.date.slice(0, 7) <= key) c -= Number(ab.amount || 0); });
     return Math.max(0, c);
   }
-  // Cuota del 15% esperada para un mes ("—" antes del inicio)
+  // Capital vigente en una fecha: menos los abonos hechos hasta esa fecha
+  function capAtDate(d) {
+    let c = Number(loan.capital);
+    abonos.forEach(ab => { if (ab.date && ab.date <= d) c -= Number(ab.amount || 0); });
+    return Math.max(0, c);
+  }
+  // --- Mensual ---
   function expectedFor(key) { return key < startKey ? 0 : capAt(key) * RATE; }
-  // ¿Ya se cumplió el mes? (llegó el mismo día del mes siguiente al inicio)
   function isDue(key) {
     const nk = nextYm(key);
     const y = parseInt(nk.slice(0, 4), 10), m = parseInt(nk.slice(5, 7), 10);
     return ymKey(y, m) + '-' + pad2(Math.min(startDay, daysInMonth(y, m))) <= todayStr;
   }
+  // --- Quincenal: el primer pago es la siguiente fecha fija (15 o fin de mes) después del inicio ---
+  function qActive(key, q) { return quincenaDue(key, q) > loan.startDate; }
+  function expectedQ(key, q) { return qActive(key, q) ? capAtDate(quincenaDue(key, q)) * RATE / 2 : 0; }
+  function isDueQ(key, q) { return quincenaDue(key, q) <= todayStr; }
 
-  // Interés atrasado: cuotas del 15% de meses ya cumplidos menos todo lo pagado
+  // Interés atrasado: cuotas ya vencidas menos todo lo pagado
   let dueExpected = 0;
   if (startKey && startKey.length === 7) {
     for (let k = startKey; k <= todayKey; k = nextYm(k)) {
-      if (isDue(k)) dueExpected += expectedFor(k);
+      if (quincenal) {
+        [1, 2].forEach(q => { if (qActive(k, q) && isDueQ(k, q)) dueExpected += expectedQ(k, q); });
+      } else if (isDue(k)) {
+        dueExpected += expectedFor(k);
+      }
     }
   }
   const totalInterestPaid = Object.values(pagos).reduce((s, v) => s + Number(v || 0), 0);
   const overdueInterest = Math.max(0, dueExpected - totalInterestPaid);
   const totalBalance = capitalRestante + overdueInterest;
   const currentQuota15 = capitalRestante * RATE;
+  const quotaQuincena = capitalRestante * RATE / 2;
 
   let status = 'Pendiente';
   if (totalBalance <= 0.009) status = 'Pagado';
@@ -572,10 +620,35 @@ function calcLoanMetrics(loan) {
   if (status === 'Vencido') endYear = Math.max(endYear, new Date().getFullYear());
 
   return {
-    totalAbonosCap, capitalRestante, currentQuota15, totalInterestPaid,
+    totalAbonosCap, capitalRestante, currentQuota15, quotaQuincena, totalInterestPaid,
     overdueInterest, totalBalance, status, startKey, startYear, endYear,
-    expectedFor, isDue
+    quincenal, expectedFor, isDue, qActive, expectedQ, isDueQ
   };
+}
+
+// Pasa los pagos anotados al cambiar la forma de pago (no se pierde ningún monto)
+function convertPagos(loan, newFreq) {
+  const out = {};
+  Object.keys(loan.pagos || {}).forEach(k => {
+    const v = Number(loan.pagos[k] || 0);
+    if (!v) return;
+    const base = k.slice(0, 7);
+    let nk;
+    if (newFreq === 'quincenal') {
+      nk = /-Q[12]$/.test(k) ? k : base + (quincenaDue(base, 1) > loan.startDate ? '-Q1' : '-Q2');
+    } else {
+      nk = base;
+    }
+    out[nk] = (out[nk] || 0) + v;
+  });
+  loan.pagos = out;
+}
+
+function semClass(v, exp, due) {
+  if (!(exp > 0)) return '';
+  if (v >= exp - 0.005) return 'semaforo-green';
+  if (v > 0) return 'semaforo-red';
+  return due ? 'semaforo-late' : '';
 }
 
 /* ---------- Acciones ---------- */
@@ -598,7 +671,8 @@ function addLoan(e) {
 
   state.loans.push({
     id: nextLoanId(year), client, dpi: finalDpi, phone: finalPhone,
-    capital, startDate, endDate, year, pagos: {}, abonos: []
+    capital, startDate, endDate, year, pagos: {}, abonos: [],
+    freq: document.getElementById('loanFreq').value === 'quincenal' ? 'quincenal' : 'mensual'
   });
   saveState();
   e.target.reset();
@@ -661,6 +735,7 @@ function openEditLoan(loanId) {
   document.getElementById('editCapital').value = loan.capital;
   document.getElementById('editStart').value = loan.startDate;
   document.getElementById('editEnd').value = loan.endDate;
+  document.getElementById('editFreq').value = isQuincenal(loan) ? 'quincenal' : 'mensual';
   document.getElementById('editModal').classList.add('active');
 }
 function closeEditModal() {
@@ -684,10 +759,22 @@ function saveEditLoan(e) {
   if (firstPago && firstPago < startDate.slice(0, 7) &&
       !confirm(`Hay pagos registrados antes de la nueva fecha de inicio (desde ${ymLabel(firstPago)}). Esos pagos se conservan y siguen contando como interés pagado. ¿Continuar?`)) return;
 
+  const newFreq = document.getElementById('editFreq').value === 'quincenal' ? 'quincenal' : 'mensual';
+  const oldFreq = isQuincenal(loan) ? 'quincenal' : 'mensual';
+  if (newFreq !== oldFreq) {
+    const hasPagos = Object.values(loan.pagos || {}).some(v => Number(v));
+    const msg = newFreq === 'quincenal'
+      ? 'El préstamo pasará a pago QUINCENAL. Los pagos mensuales ya anotados se moverán a la 1ª quincena de cada mes (el monto no cambia). ¿Continuar?'
+      : 'El préstamo pasará a pago MENSUAL. Los pagos de las dos quincenas se sumarán en un solo pago por mes (el monto no cambia). ¿Continuar?';
+    if (hasPagos && !confirm(msg)) return;
+  }
+
   loan.client = client;
   loan.capital = capital;
   loan.startDate = startDate;
   loan.endDate = endDate;
+  if (newFreq !== oldFreq) convertPagos(loan, newFreq);
+  loan.freq = newFreq;
   setClientContact(client, dpi, phone);
   saveState();
   closeEditModal();
@@ -787,17 +874,25 @@ function renderAll() {
     const monthCells = MONTHS.map((mn, idx) => {
       const key = ymKey(viewYear, idx + 1);
       if (key < m.startKey) return `<td class="month-off">—</td>`;
+      if (m.quincenal) {
+        const parts = [1, 2].map(q => {
+          if (!m.qActive(key, q)) return `<div class="q-row"><span class="q-lbl">${q}ª</span><span class="q-off">—</span></div>`;
+          const qk = key + '-Q' + q;
+          const v = Number(loan.pagos[qk] || 0);
+          monthTotals[idx] += v;
+          const exp = m.expectedQ(key, q);
+          return `<div class="q-row"><span class="q-lbl">${q}ª</span><input type="number" inputmode="decimal" step="0.01" min="0"
+            class="month-input q-input ${semClass(v, exp, m.isDueQ(key, q))}" value="${v || ''}" placeholder="0.00"
+            title="${q}ª quincena de ${mn} ${viewYear} (vence ${quincenaDue(key, q)}): cuota 7.5% = ${fmtQ(exp)}"
+            onchange="updateMonthPayment(${jsArg(loan.id)}, '${qk}', this.value)"></div>`;
+        }).join('');
+        return `<td class="q-cell">${parts}</td>`;
+      }
       const numVal = Number(loan.pagos[key] || 0);
       monthTotals[idx] += numVal;
       const expected = m.expectedFor(key);
-      let cls = '';
-      if (expected > 0) {
-        if (numVal >= expected - 0.005) cls = 'semaforo-green';
-        else if (numVal > 0) cls = 'semaforo-red';
-        else if (m.isDue(key)) cls = 'semaforo-late';
-      }
       return `<td>
-        <input type="number" inputmode="decimal" step="0.01" min="0" class="month-input ${cls}"
+        <input type="number" inputmode="decimal" step="0.01" min="0" class="month-input ${semClass(numVal, expected, m.isDue(key))}"
           value="${numVal || ''}" placeholder="0.00"
           title="Cuota 15% esperada en ${mn} ${viewYear}: ${fmtQ(expected)}"
           onchange="updateMonthPayment(${jsArg(loan.id)}, '${key}', this.value)">
@@ -809,14 +904,14 @@ function renderAll() {
 
     return `<tr>
       <td><strong>${esc(loan.id)}</strong></td>
-      <td><strong>${esc(loan.client)}</strong>
+      <td><strong>${esc(loan.client)}</strong>${m.quincenal ? '<span class="tag-q">Quincenal</span>' : ''}
         ${contactSub ? `<div style="font-size:0.72rem;color:#64748b;">${esc(contactSub)}</div>` : ''}</td>
       <td>${esc(loan.year)}</td>
       <td>${esc(loan.startDate)}<br><span style="color:#64748b;font-size:0.74rem;">${esc(loan.endDate)}</span></td>
       <td>${fmtQ(loan.capital)}</td>
       <td>${fmtQ(m.totalAbonosCap)}</td>
       <td><strong>${fmtQ(m.capitalRestante)}</strong></td>
-      <td>${fmtQ(m.currentQuota15)}</td>
+      <td>${fmtQ(m.currentQuota15)}${m.quincenal ? `<div style="font-size:0.72rem;color:#5b21b6;">${fmtQ(m.quotaQuincena)} c/quincena</div>` : ''}</td>
       ${monthCells}
       <td><strong>${fmtQ(m.totalInterestPaid)}</strong></td>
       <td class="${m.overdueInterest > 0.009 ? 'txt-late' : ''}"><strong>${fmtQ(m.overdueInterest)}</strong></td>
@@ -952,7 +1047,9 @@ function buildStatementPreview(reloadContact = true) {
     for (let y = m.startYear; y <= m.endYear; y++) {
       yearRows.push(`<tr><th style="text-align:left;">${y}</th>${MONTHS.map((mn, i) => {
         const key = ymKey(y, i + 1);
-        return `<td>${key < m.startKey ? '—' : fmtQ(l.pagos[key] || 0)}</td>`;
+        if (key < m.startKey) return '<td>—</td>';
+        if (m.quincenal) return `<td>${[1, 2].map(q => (m.qActive(key, q) ? fmtQ(l.pagos[key + '-Q' + q] || 0) : '—')).join('<br>')}</td>`;
+        return `<td>${fmtQ(l.pagos[key] || 0)}</td>`;
       }).join('')}</tr>`);
     }
     const abonosList = (l.abonos || []).length
@@ -962,7 +1059,7 @@ function buildStatementPreview(reloadContact = true) {
     return `
       <div style="margin-top:12px; border:1px solid #cbd5e1; border-radius:6px; padding:8px;">
         <div style="display:flex; justify-content:space-between; font-weight:700; margin-bottom:6px; color:#1e3a8a; flex-wrap:wrap; gap:6px;">
-          <span>Préstamo ${esc(l.id)} • Inicio: ${esc(l.startDate)} | Corte: ${esc(l.endDate)}</span>
+          <span>Préstamo ${esc(l.id)} • Inicio: ${esc(l.startDate)} | Corte: ${esc(l.endDate)} • Pago ${m.quincenal ? 'Quincenal (1ª el 15 / 2ª fin de mes)' : 'Mensual'}</span>
           <span>Estado: ${m.status}</span>
         </div>
         <table style="width:100%; font-size:0.78rem; margin-bottom:6px;">
@@ -992,7 +1089,7 @@ function buildStatementPreview(reloadContact = true) {
         <div>
           <div style="font-size:0.85rem; font-weight:700; letter-spacing:2px; color:#a16207;">CREDIQUETZAL</div>
           <h2 style="margin:0; color:#1e3a8a;">ESTADO DE CUENTA DE PRÉSTAMOS</h2>
-          <span style="font-size:0.8rem; color:#475569;">Tasa de interés: 15% Mensual sobre capital vigente • Moneda: Quetzales (Q)</span>
+          <span style="font-size:0.8rem; color:#475569;">Tasa de interés: 15% Mensual sobre capital vigente (quincenal: 7.5% cada quincena) • Moneda: Quetzales (Q)</span>
         </div>
         <div style="text-align:right; font-size:0.8rem;"><strong>Fecha de emisión:</strong><br>${today}</div>
       </div>
@@ -1028,7 +1125,7 @@ function csvText(s) { return `"${String(s || '').replace(/"/g, '""')}"`; }
 function exportCSV() {
   const filtered = getFilteredLoans();
   const headers = [
-    'ID', 'Cliente', 'DPI', 'Telefono', 'Anio', 'Fecha_Inicio', 'Fecha_Corte',
+    'ID', 'Cliente', 'DPI', 'Telefono', 'Anio', 'Fecha_Inicio', 'Fecha_Corte', 'Forma_Pago',
     'Capital_Inicial_Q', 'Abonos_Capital_Q', 'Capital_Restante_Q', 'Cuota_15_Actual_Q',
     ...MONTHS.map(m => `Int_${m}_${viewYear}_Q`),
     'Total_Interes_Pagado_Q', 'Interes_Atrasado_Q', 'Saldo_Total_Q', 'Estado'
@@ -1038,9 +1135,9 @@ function exportCSV() {
     const contact = getClientContact(loan.client, loan);
     return [
       loan.id, csvText(loan.client), csvText(contact.dpi), csvText(contact.phone),
-      loan.year, loan.startDate, loan.endDate,
+      loan.year, loan.startDate, loan.endDate, isQuincenal(loan) ? 'Quincenal' : 'Mensual',
       Number(loan.capital).toFixed(2), m.totalAbonosCap.toFixed(2), m.capitalRestante.toFixed(2), m.currentQuota15.toFixed(2),
-      ...MONTHS.map((mn, i) => Number(loan.pagos[ymKey(viewYear, i + 1)] || 0).toFixed(2)),
+      ...MONTHS.map((mn, i) => monthPaid(loan, ymKey(viewYear, i + 1)).toFixed(2)),
       m.totalInterestPaid.toFixed(2), m.overdueInterest.toFixed(2), m.totalBalance.toFixed(2), m.status
     ].join(',');
   });
